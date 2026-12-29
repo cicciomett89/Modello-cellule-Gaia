@@ -1,0 +1,136 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8"><title>Atlante della cellula</title>
+<meta name="claude:search" content="Atlante 3D interattivo di biologia cellulare. Si ruota, si seziona e si clicca una struttura per leggerne il nome. Comprende una cellula epiteliale e un ingrandimento della membrana.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{color-scheme:dark;--bg:#0d1f2b;--ink:#eef6f4;--panel:#163142;--line:#2d5368;--hi:#ffd45c}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(circle at 50% 42%,#294a5e,#0d1f2b 55%,#050d14) var(--bg);color:var(--ink);font:14px system-ui,sans-serif}
+canvas{display:block;touch-action:none}
+header{position:fixed;top:0;left:0;right:0;display:flex;flex-wrap:wrap;gap:6px;padding:calc(env(safe-area-inset-top,0px) + 8px) 8px 8px}
+select,input,button,summary{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+input[type=search]{width:190px}details div{position:absolute;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 12px;max-height:55vh;overflow:auto}
+details label{display:block;padding:3px 0;white-space:nowrap}
+footer{position:fixed;bottom:0;left:0;right:0;padding:8px 12px calc(env(safe-area-inset-bottom,0px) + 10px);display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+footer>*{pointer-events:auto}#name{font:600 22px Georgia,serif;background:var(--panel);border-bottom:3px solid var(--hi);padding:8px 18px;text-align:center}
+[hidden]{display:none!important}
+</style></head><body>
+<header>
+<select id="view" aria-label="Vista"><option value="0">Cellula epiteliale</option><option value="1">Membrana plasmatica</option></select>
+<input id="q" type="search" list="names" placeholder="Cerca per nome"><datalist id="names"></datalist>
+<details><summary>Gruppi</summary><div id="groups"></div></details>
+<label><button id="reset">Reset</button></label>
+<label>Sezione <input id="cut" type="range" min="-1" max="11" step="0.1"></label>
+</header>
+<footer><div id="name" hidden></div><button id="zoom" hidden>Apri ingrandimento</button></footer>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const T=THREE,V=(x,y,z)=>new T.Vector3(x,y,z),$=id=>document.getElementById(id);
+const R=new T.WebGLRenderer({antialias:true,alpha:true});R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.setPixelRatio(Math.min(devicePixelRatio,2));R.localClippingEnabled=true;document.body.prepend(R.domElement);
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(40,1,.1,200),ctl=new T.OrbitControls(cam,R.domElement);
+scene.add(new T.HemisphereLight(0xdcefff,0x2a1c26,.75));
+for(const[c,i,x,y,z]of[[0xfff0dd,1.1,6,9,12],[0x6fb6ff,.7,-12,2,-6],[0xff9d8a,.45,8,-8,-8]]){const l=new T.DirectionalLight(c,i);l.position.set(x,y,z);scene.add(l)}
+const cv=document.createElement('canvas');cv.width=cv.height=256;const cx=cv.getContext('2d');cx.fillStyle='#888';cx.fillRect(0,0,256,256);
+for(let i=0;i<2600;i++){cx.fillStyle=`rgba(${i%2?'255,255,255':'0,0,0'},.18)`;cx.beginPath();cx.arc(Math.random()*256,Math.random()*256,1+Math.random()*4,0,7);cx.fill()}
+const bump=new T.CanvasTexture(cv);bump.wrapS=bump.wrapT=T.RepeatWrapping;bump.repeat.set(3,3);
+const plane=new T.Plane(V(0,0,-1),2),views=[new T.Group(),new T.Group()];scene.add(...views);
+let cur,group;
+const mat=(c,o=1,cut)=>new T.MeshPhysicalMaterial({color:new T.Color(c).convertSRGBToLinear(),roughness:.42,clearcoat:.5,clearcoatRoughness:.3,bumpMap:bump,bumpScale:.035,transparent:o<1,opacity:o,depthWrite:o>.6,side:T.DoubleSide,clippingPlanes:cut?[plane]:null});
+function obj(v,g,name,x=0,y=0,z=0){const o=new T.Group();o.userData={name,g};o.position.set(x,y,z);views[v].add(o);return o}
+function add(o,geo,m,x=0,y=0,z=0){const e=new T.Mesh(geo,m);e.position.set(x,y,z);o.add(e);return e}
+const S=(r,a=16)=>new T.SphereGeometry(r,a,a*.75|0),C=(a,b,h,n=20,open)=>new T.CylinderGeometry(a,b,h,n,1,open),Tor=(r,t,a=Math.PI*2)=>new T.TorusGeometry(r,t,8,40,a),
+tube=(p,r)=>new T.TubeGeometry(new T.CatmullRomCurve3(p.map(a=>V(...a))),40,r,7);
+const cap=(o,l,r,m)=>{add(o,C(r,r,l),m);add(o,S(r),m,0,l/2);add(o,S(r),m,0,-l/2)};
+let seed=7;const rnd=(a,b)=>a+(seed=seed*16807%2147483647)/2147483647*(b-a);
+
+/* Vista 1: apicale in alto, basale in basso */
+const M='Membrane',N='Nucleo',E='Endomembrane',F='Traffico vescicolare',O='Organelli',K='Citoscheletro';
+let o=obj(0,M,'Membrana plasmatica');o.userData.shell=o.userData.zoom=1;
+const mm=mat(0xe59a7a,.3,1);add(o,new T.CylinderGeometry(6,6,13,96,48,true),mm);for(const y of[-6.5,6.5])add(o,new T.RingGeometry(.01,6,96,20),mm,0,y).rotation.x=-Math.PI/2;
+for(const y of[-6.5,6.5])add(o,new T.TorusGeometry(6,.14,10,96),mat(0xe59a7a),0,y).rotation.x=Math.PI/2;
+o=obj(0,M,'Glicocalice');const gm=mat(0x9be08f);for(let i=0;i<90;i++){const r=5.7*Math.sqrt(rnd(0,1)),a=rnd(0,6.28);add(o,C(.035,.035,.55,5),gm,r*Math.cos(a),6.85,r*Math.sin(a))}
+o=obj(0,M,'Citosol');o.userData.shell=1;add(o,new T.CylinderGeometry(5.8,5.8,12.7,96,48),mat(0x3d7d91,.16,1));
+o=obj(0,N,'Nucleo',0,-2.6,0);add(o,S(2.1,64),mat(0x8d6fc4,1,1));add(o,S(1.95,64),mat(0x5d4591,1,1));
+o=obj(0,N,'Pori nucleari',0,-2.6,0);for(let i=0;i<60;i++){const y=1-2*(i+.5)/60,r=Math.sqrt(1-y*y),a=i*2.4,n=V(r*Math.cos(a),y,r*Math.sin(a)),p=add(o,new T.TorusGeometry(.12,.045,8,8),mat(0xd9c8ff,1,1));p.position.copy(n).multiplyScalar(2.14);p.lookAt(n.multiplyScalar(5).add(o.position))}
+o=obj(0,N,'Nucleolo',.5,-2.3,.2);add(o,S(.62,32),mat(0x3b2566,1,1));
+o=obj(0,N,'Cromatina',0,-2.6,0);for(let i=0;i<14;i++){const p=[];for(let j=0;j<6;j++)p.push([rnd(-1.05,1.05),rnd(-1.05,1.05),rnd(-1.05,1.05)]);add(o,tube(p,.04),mat(0xc3a9f0,1,1))}
+o=obj(0,E,'Reticolo endoplasmatico rugoso',0,-2.6,0);
+[2.45,2.8,3.15].forEach((r,i)=>{const a=add(o,new T.SphereGeometry(r,30,10,.3+i*.2,2.6,.9,1.2),mat(0x4fb3bf,.85,1));a.rotation.y=i*.25+1.6});
+o=obj(0,O,'Ribosomi legati al reticolo',0,-2.6,0);const rm=mat(0xf3e9c6);for(let i=0;i<110;i++){const r=[2.53,2.88,3.23][i%3],p=rnd(3.6,6),t=rnd(1,2);add(o,S(.07,6),rm,r*Math.cos(p)*Math.sin(t),r*Math.cos(t),r*Math.sin(p)*Math.sin(t))}
+o=obj(0,E,'Reticolo endoplasmatico liscio');const sm=mat(0x72d0c4);
+[[[-2.6,-2,-1],[-3.8,-1,-.5],[-3.2,0,.3],[-4.5,.5,0],[-4,-2,.4]],[[-3.8,-1,-.5],[-4.9,-1.6,0],[-4.4,-3,-.6],[-2.7,-3.6,-1]],[[-3.2,0,.3],[-4,-.4,-1.6],[-4.9,.3,-1]]].forEach(p=>add(o,tube(p,.17),sm));
+const net=(name,y,c)=>{const o=obj(0,E,name,0,y,-.3),m=mat(c);for(const z of[-.5,0,.5])add(o,tube([[-1.7,0,z],[-.8,.15,-z],[0,-.1,z],[.8,.15,-z],[1.7,0,z]],.1),m)};
+net('Cis-Golgi network',.35,0xf4c46a);
+o=obj(0,E,'Apparato di Golgi',0,.8,-.3);[1.9,2,1.8,1.55].forEach((r,i)=>{const d=add(o,new T.SphereGeometry(r,30,6,0,6.29,0,.5),mat(0xe9a23b),0,i*.34+r*.05-r,0);d.position.y=i*.36-r*Math.cos(.5)});
+net('Trans-Golgi network',2.35,0xd9822b);
+const ball=(g,name,pos,r,c,a=1)=>{const o=obj(0,g,name);pos.forEach(p=>add(o,S(r),mat(c,a),...p));return o};
+ball(F,'Vescicole di secrezione costitutiva',[[2.6,2.4,0],[3.9,1.7,.2],[5.6,1.2,0]],.27,0xffc98b);
+ball(F,'Vescicole di secrezione regolata',[[-1.2,4.4,0],[-.3,5.1,.4],[.6,4.6,-.5],[-1.7,5.4,-.3]],.36,0xb8673a);
+const mb=(o,l,r)=>{add(o,new T.CapsuleGeometry(r,l,10,32),mat(0xd9574f,.38));add(o,new T.CapsuleGeometry(r*.86,l,8,24),mat(0xf08a6a,.18));
+for(let i=0;i<7;i++){const d=add(o,C(r*.66,r*.66,.055,20),mat(0xffc09a),i%2?r*.18:-r*.18,(i-3)*l/6.5);d.rotation.z=(i%2?1:-1)*.12}};
+const mito=(name,x,y,z,a,l=1.3)=>{const o=obj(0,O,name,x,y,z);mb(o,l,.46);o.rotation.z=a;return o};
+mito('Mitocondrio',3.9,-3.6,-1,.5);mito('Mitocondrio',-3.7,2.4,-1.2,-.7);mito('Mitocondrio',2.6,-5.2,.6,1.4);
+o=mito('Mitocondri in fusione',-2.6,-5,0,1.3,.8);mb(add(o,S(.01),mat(0),.25,1.2),.7,.42);
+o=obj(0,O,'Mitocondrio in fissione',4.2,-.9,-.4);const mf=mat(0xd9574f);for(const y of[-.55,.55])add(o,S(.45),mf,0,y).scale.y=1.4;add(o,Tor(.2,.08),mat(0xffffff)).rotation.x=Math.PI/2;
+ball(O,'Perossisoma',[[3.4,-1.9,1],[-4.3,3.6,.4]],.45,0x6fbf5a);
+ball(F,'Endosoma precoce',[[4.4,3.6,0]],.55,0x7fa8ff,.75);
+o=obj(0,F,'Endosoma di riciclo',3.4,4.6,-.3);add(o,tube([[-.8,-.2,0],[0,.3,0],[.6,0,.2],[1.3,.5,0]],.16),mat(0xa9c4ff));
+ball(F,'Endosoma tardivo',[[3,2.9,-1.6]],.65,0x6b82d6,.75);
+o=ball(F,'Corpo multivescicolare',[[1.7,3.8,-1.8]],.75,0x9d8cf0,.45);for(let i=0;i<7;i++)add(o,S(.17),mat(0xd8cfff),1.7+rnd(-.4,.4),3.8+rnd(-.4,.4),-1.8+rnd(-.4,.4));
+ball(O,'Lisosoma',[[-3.3,1.2,.3],[2.2,1.9,-2.8]],.6,0xc2559b);
+o=ball(F,'Fagosoma',[[-3.4,4.4,0]],.85,0xc9d6e8,.4);cap(add(o,S(.01),mat(0),-3.4,4.4,0),.45,.22,mat(0x83c34a));
+o=obj(0,F,'Fagoforo',4.1,-2.3,1);for(const r of[.65,.52])add(o,new T.SphereGeometry(r,20,14,0,6.29,.9,2.25),mat(0xf08fc0));
+const dbl=(name,x,y,z,c)=>{const o=obj(0,F,name,x,y,z);add(o,S(.7),mat(c,.3));add(o,S(.58),mat(c,.35));cap(add(o,S(.01),mat(0)),.3,.18,mat(0xd9574f));return o};
+dbl('Autofagosoma',-1.9,3,1,0xf08fc0);dbl('Autolisosoma',-4.3,-4.2,.6,0xc2559b);
+o=obj(0,O,'Proteasomi');for(const p of[[1.6,-5.6,.5],[-1,3.4,-2],[4.8,.3,.6],[-4.6,2,1]]){const g=new T.Group();g.position.set(...p);g.rotation.z=rnd(-1,1);o.add(g);for(let i=0;i<4;i++)add(g,C(.2,.2,.11),mat(i%3?0xff8d5c:0xffc2a0),0,i*.13)}
+o=obj(0,O,'Ribosomi liberi');for(let i=0;i<60;i++){const a=rnd(0,6.28),r=rnd(3.6,5.5),y=rnd(-6,6);add(o,S(.09,6),rm,r*Math.cos(a),y,r*Math.sin(a));add(o,S(.06,6),rm,r*Math.cos(a),y+.11,r*Math.sin(a))}
+o=obj(0,K,'Centrosoma',1.6,3,0);add(o,S(.55),mat(0xffffff,.22));for(const h of[0,1]){const g=new T.Group();g.rotation.z=h*Math.PI/2;g.position.x=h*.3;o.add(g);for(let i=0;i<9;i++)add(g,C(.04,.04,.55,6),mat(0xffe27a),.15*Math.cos(i*.698),0,.15*Math.sin(i*.698))}
+o=obj(0,K,'Microtubuli');for(const e of[[5.5,5.5,-1],[5.6,-1,-1.5],[3,-6,-2],[-3,-6,-2],[-5.6,-.5,-1.5],[-5,5,-1],[0,6.2,-3]])add(o,tube([[1.6,3,0],[(1.6+e[0])/2,(3+e[1])/2,e[2]-1],e],.055),mat(0x8ee6ff));
+o=obj(0,K,'Filamenti di actina');for(let i=0;i<14;i++){const a=i*.449,x=5.7*Math.cos(a),z=5.7*Math.sin(a);add(o,tube([[x,-6,z],[x*.97,-1,z*.97],[x,3,z],[x*.98,6.2,z*.98]],.035),mat(0xff6f7d,1,1))}
+add(o,Tor(5.75,.1),mat(0xff6f7d,1,1),0,4.4).rotation.x=Math.PI/2;
+o=obj(0,K,'Filamenti intermedi');for(let i=0;i<8;i++){const a=i*.785,x=Math.cos(a),z=Math.sin(a);add(o,tube([[x*2.3,-2.6,z*2.3],[x*3.5,-3.5-z,z*3.6],[x*5.8,i%2?-1:-5,z*5.8]],.07),mat(0xb8b0a2,1,1))}
+
+/* Vista 2: lato extracellulare in alto */
+const L='Lipidi',P='Proteine',Z='Zuccheri';
+const lip={fc:['Fosfatidilcolina',0x6aa9ff],sf:['Sfingomielina',0xb08cff],pe:['Fosfatidiletanolammina',0x55d6c2],ps:['Fosfatidilserina',0xff8a8a],pi:['Fosfoinositide',0xffd45c]};
+const busy=[[-7,0],[-3.5,-1],[0,.5],[3.8,-.5],[7,0],[-5,3],[2,3],[6,-3]],head=S(.25,10),tail=C(.055,.055,.95,5);
+for(let x=-9;x<=9;x+=.62)for(let z=-3.6;z<=3.6;z+=.62){if(busy.some(b=>Math.hypot(x-b[0],z-b[1])<1.25))continue;
+for(const s of[1,-1]){const k=s>0?(rnd(0,1)<.55?'fc':'sf'):['pe','pe','ps','ps','pi'][rnd(0,5)|0];
+if(rnd(0,1)<.11){const c=obj(1,L,'Colesterolo',x,s*.65,z);add(c,C(.13,.13,.85,6),mat(0xffa94d));add(c,S(.11,8),mat(0xfff1d6),0,s*.5);continue}
+const q=obj(1,L,lip[k][0],x,s*1.25,z);add(q,head,mat(lip[k][1]));for(const d of[-.1,.1])add(q,tail,mat(0xd8cfae),d,-s*.68)}}
+const sugar=(o,x,y,z)=>{const m=mat(0x9be08f);[[0,0],[0,.38],[.28,.68],[-.28,.68],[.45,1]].forEach((p,i,a)=>{add(o,S(.19,8),m,x+p[0],y+p[1],z)})};
+o=obj(1,Z,'Glicolipide',-5,0,3);add(o,head,mat(0xb08cff),0,1.25);for(const d of[-.1,.1])add(o,tail,mat(0xd8cfae),d,.57);sugar(o,0,1.6,0);
+const bundle=(o,n,r,c,x=0)=>{for(let i=0;i<n;i++){const a=i*6.283/n;add(o,C(.27,.27,2.9,10),mat(c),x+r*Math.cos(a),0,r*Math.sin(a))}};
+o=obj(1,P,'Glicoproteina',2,0,3);cap(o,2.6,.45,mat(0xd87fb0));add(o,S(.7),mat(0xd87fb0),0,1.8);sugar(o,0,2.5,0);
+o=obj(1,P,'Proteina canale',-7,0,0);bundle(o,6,.6,0x52c7e8);
+o=obj(1,P,'Trasportatore',-3.5,0,-1);for(const s of[-1,1]){const g=add(o,C(.42,.55,2.9),mat(0x7ddc8a),s*.45);g.rotation.z=s*.14}
+o=obj(1,P,'Pompa Na+/K+ (ATPasi)',0,0,.5);bundle(o,7,.6,0xf2a541);add(o,S(.85),mat(0xf2a541),-.3,-2.2).scale.set(1.2,1,1);add(o,S(.55),mat(0xffc56e),.7,-2.6);add(o,C(.2,.2,3.8),mat(0xffc56e),.95,.5);add(o,S(.45),mat(0xffc56e),.95,2.4);sugar(o,.95,2.8,0);
+o=obj(1,P,'Pompa Ca2+ (ATPasi)',6,0,-3);bundle(o,6,.5,0xe8d15a);add(o,S(.75),mat(0xe8d15a),0,-2.2);add(o,S(.5),mat(0xe8d15a),.7,-2.7);
+const abc=(name,x,c,reg)=>{const o=obj(1,P,name,x,0,x>5?0:-.5);for(const s of[-1,1]){bundle(o,6,.4,c,s*.55);add(o,C(.14,.14,.9),mat(c),s*.6,-1.8);add(o,S(.55),mat(c),s*.55,-2.5)}if(reg)add(o,tube([[-.6,-2.9,.3],[-.2,-3.6,.6],[.4,-3.1,.7],[.6,-2.9,.3]],.18),mat(0xffffff))};
+abc('Trasportatore ABC',3.8,0xe06c75);abc('CFTR (trasportatore ABC)',7,0xc792ea,1);
+
+/* Irregolarità organica: spostamento continuo dei vertici */
+const done=new Set();views[0].traverse(e=>{const g=e.geometry;if(!g||done.has(g))return;done.add(g);g.computeBoundingSphere();const r=g.boundingSphere.radius;if(r<.3)return;
+const a=Math.min(.13,r*.06),k=r>4?1.3:3.2,p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+p.setXYZ(i,x+a*Math.sin(k*y+2*z),y+a*Math.sin(k*z+2*x),z+a*Math.sin(k*x+2*y))}g.computeVertexNormals()});
+
+/* Interazione */
+let sel,hov,ray=new T.Raycaster(),ms=new T.Vector2(),down;
+function paint(o,on){if(o)o.traverse(e=>{if(!e.isMesh)return;const u=e.userData;u.m=u.m||e.material;if(on){u.h=u.h||u.m.clone();u.h.emissive.set(0xffd45c);u.h.emissiveIntensity=on;e.material=u.h}else e.material=u.m})}
+function select(o){paint(sel,0);sel=o;paint(o,.6);$('name').hidden=!o;$('name').textContent=o?o.userData.name:'';$('zoom').hidden=!(o&&o.userData.zoom)}
+function pick(ev){ms.set(ev.clientX/innerWidth*2-1,1-ev.clientY/innerHeight*2);ray.setFromCamera(ms,cam);let shell;
+for(const h of ray.intersectObject(views[cur],true)){if(h.object.material.clippingPlanes&&plane.distanceToPoint(h.point)<0)continue;let o=h.object;while(!o.userData.name)o=o.parent;if(!o.visible)continue;if(!o.userData.shell)return o;shell=shell||o}return shell}
+R.domElement.onpointerdown=e=>down=[e.clientX,e.clientY];
+R.domElement.onpointerup=e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<6){paint(hov,0);hov=null;select(pick(e))}};
+R.domElement.onpointermove=e=>{if(e.buttons||e.pointerType=='touch')return;const o=pick(e);if(o===hov)return;if(hov&&hov!==sel)paint(hov,0);hov=o;if(o&&o!==sel)paint(o,.25)};
+function reset(){select(null);const d=Math.max(1,.85/cam.aspect)*(cur?26:34);ctl.target.set(0,0,0);cam.position.set(d*.12,d*.18,d);$('cut').value=cur?11:1.2;plane.constant=+$('cut').value;$('q').value=''}
+function show(i){select(null);cur=i;views.forEach((v,j)=>v.visible=i==j);$('view').value=i;$('cut').parentElement.hidden=i==1;
+const ch=views[i].children;$('names').replaceChildren(...[...new Set(ch.map(o=>o.userData.name))].sort().map(n=>new Option(n)));
+$('groups').replaceChildren(...[...new Set(ch.map(o=>o.userData.g))].map(g=>{const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.checked=true;ch.forEach(o=>{if(o.userData.g==g)o.visible=true});c.onchange=()=>{select(null);ch.forEach(o=>{if(o.userData.g==g)o.visible=c.checked})};l.append(c,' '+g);return l}));reset()}
+$('view').onchange=e=>show(+e.target.value);$('zoom').onclick=()=>show(1);$('reset').onclick=()=>show(cur);
+$('cut').oninput=e=>plane.constant=+e.target.value;
+$('q').onchange=e=>{const t=e.target.value.toLowerCase().trim(),ch=views[cur].children,o=t&&(ch.find(o=>o.userData.name.toLowerCase()==t)||ch.find(o=>o.userData.name.toLowerCase().includes(t)));if(!o)return;o.visible=true;select(o);
+const b=new T.Box3().setFromObject(o),c=b.getCenter(V()),d=Math.max(8,b.getSize(V()).length()*1.6);ctl.target.copy(c);cam.position.copy(c).add(V(0,d*.15,d))};
+function size(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();show(0);
+R.setAnimationLoop(()=>{ctl.update();R.render(scene,cam)});
+</script></body></html>
