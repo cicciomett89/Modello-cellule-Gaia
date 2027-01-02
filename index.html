@@ -14,7 +14,7 @@ footer>*{pointer-events:auto}#name{font:600 22px Georgia,serif;background:var(--
 [hidden]{display:none!important}
 </style></head><body>
 <header>
-<select id="view" aria-label="Vista"><option value="0">Cellula epiteliale</option><option value="1">Membrana plasmatica</option></select>
+<select id="view" aria-label="Vista"><option value="0">Cellula epiteliale</option><option value="1">Membrana plasmatica</option><option value="2">Nucleo</option><option value="3">Mitocondrio</option><option value="4">Catena respiratoria e traslocatori</option><option value="5">Procarioti</option><option value="6">DNA e cromosomi</option><option value="7">Matrice e giunzioni</option><option value="8">Virus</option><option value="9">Flusso dell’informazione</option><option value="10">Segnalazione</option><option value="11">Ciclo cellulare</option><option value="12">Morte cellulare</option><option value="13">Macromolecole</option><option value="14">Smistamento e traffico</option><option value="15">Citoscheletro</option><option value="16">Regolatori del ciclo e gametogenesi</option><option value="17">Comunicazione tra cellule</option><option value="18">Classi e cicli dei virus</option><option value="19">Genetica batterica</option><option value="20">Genoma e gene</option><option value="21">Mutazioni e cromosomi</option></select>
 <input id="q" type="search" list="names" placeholder="Cerca per nome"><datalist id="names"></datalist>
 <details><summary>Gruppi</summary><div id="groups"></div></details>
 <label><button id="reset">Reset</button></label>
@@ -32,7 +32,7 @@ for(const[c,i,x,y,z]of[[0xfff0dd,1.1,6,9,12],[0x6fb6ff,.7,-12,2,-6],[0xff9d8a,.4
 const cv=document.createElement('canvas');cv.width=cv.height=256;const cx=cv.getContext('2d');cx.fillStyle='#888';cx.fillRect(0,0,256,256);
 for(let i=0;i<2600;i++){cx.fillStyle=`rgba(${i%2?'255,255,255':'0,0,0'},.18)`;cx.beginPath();cx.arc(Math.random()*256,Math.random()*256,1+Math.random()*4,0,7);cx.fill()}
 const bump=new T.CanvasTexture(cv);bump.wrapS=bump.wrapT=T.RepeatWrapping;bump.repeat.set(3,3);
-const plane=new T.Plane(V(0,0,-1),2),views=[new T.Group(),new T.Group()];scene.add(...views);
+const plane=new T.Plane(V(0,0,-1),2),views=Array.from({length:22}).map(()=>new T.Group());scene.add(...views);
 let cur,group;
 const mat=(c,o=1,cut)=>new T.MeshPhysicalMaterial({color:new T.Color(c).convertSRGBToLinear(),roughness:.42,clearcoat:.5,clearcoatRoughness:.3,bumpMap:bump,bumpScale:.035,transparent:o<1,opacity:o,depthWrite:o>.6,side:T.DoubleSide,clippingPlanes:cut?[plane]:null});
 function obj(v,g,name,x=0,y=0,z=0){const o=new T.Group();o.userData={name,g};o.position.set(x,y,z);views[v].add(o);return o}
@@ -108,10 +108,257 @@ o=obj(1,P,'Pompa Ca2+ (ATPasi)',6,0,-3);bundle(o,6,.5,0xe8d15a);add(o,S(.75),mat
 const abc=(name,x,c,reg)=>{const o=obj(1,P,name,x,0,x>5?0:-.5);for(const s of[-1,1]){bundle(o,6,.4,c,s*.55);add(o,C(.14,.14,.9),mat(c),s*.6,-1.8);add(o,S(.55),mat(c),s*.55,-2.5)}if(reg)add(o,tube([[-.6,-2.9,.3],[-.2,-3.6,.6],[.4,-3.1,.7],[.6,-2.9,.3]],.18),mat(0xffffff))};
 abc('Trasportatore ABC',3.8,0xe06c75);abc('CFTR (trasportatore ABC)',7,0xc792ea,1);
 
+/* Vista 3: nucleo */
+const shell=(v,g,n,geo,m)=>{const o=obj(v,g,n);o.userData.shell=1;add(o,geo,m);return o};
+views[0].children.forEach(o=>{if(o.userData.name=='Nucleo')o.userData.zoom=2;if(/^Mitocondri/.test(o.userData.name))o.userData.zoom=3});
+const E3='Involucro nucleare',I='Interno del nucleo',TR='Trasporto nucleare';
+shell(2,E3,'Membrana nucleare esterna',S(6,72),mat(0x9f82d8,.55,1));shell(2,E3,'Membrana nucleare interna',S(5.6,72),mat(0x7658b5,.45,1));
+const lm=mat(0xffd98a,1,1);lm.wireframe=true;shell(2,E3,'Lamina nucleare',new T.IcosahedronGeometry(5.42,5),lm);
+for(let i=0;i<46;i++){const y=1-2*(i+.5)/46,r=Math.sqrt(1-y*y),a=i*2.4,n=V(r*Math.cos(a),y,r*Math.sin(a)),o=obj(2,E3,'Poro nucleare (nucleoporine)',...n.clone().multiplyScalar(5.8).toArray());
+for(const z of[-.24,.24])add(o,Tor(.34,.08),mat(0x6fe0d0,1,1),0,0,z);for(let k=0;k<8;k++){const x=Math.cos(k*.785),w=Math.sin(k*.785);add(o,S(.1,8),mat(0x3fb8aa,1,1),.34*x,.34*w);add(o,tube([[.34*x,.34*w,.24],[.4*x,.4*w,.8]],.025),mat(0xbff5ec,1,1));add(o,tube([[.34*x,.34*w,-.24],[.15*x,.15*w,-.85]],.025),mat(0xbff5ec,1,1))}add(o,Tor(.15,.03),mat(0xbff5ec,1,1),0,0,-.85);o.lookAt(n.multiplyScalar(20))}
+let q=obj(2,E3,'Reticolo endoplasmatico rugoso');for(const r of[6.5,7]){add(q,new T.SphereGeometry(r,32,10,2.6,1,1,1.1),mat(0x4fb3bf,.8,1));for(let i=0;i<30;i++){const p=rnd(2.6,3.6),t=rnd(1,2.1);add(q,S(.11,6),mat(0xf3e9c6,1,1),-(r+.1)*Math.cos(p)*Math.sin(t),(r+.1)*Math.cos(t),(r+.1)*Math.sin(p)*Math.sin(t))}}
+add(q,tube([[6,0,0],[6.3,.2,.1],[6.5,0,.2]],.25),mat(0x4fb3bf,1,1));
+q=obj(2,I,'Nucleolo',1.4,.8,-1);add(q,S(1.4,32),mat(0x3b2566));for(let i=0;i<60;i++){const v=V(rnd(-1,1),rnd(-1,1),rnd(-1,1)).normalize().multiplyScalar(1.45);add(q,S(.13,6),mat(0x6a4a9c),...v.toArray())}
+const dots=(g,n,x,y,z,c,k,sp,r)=>{const o=obj(2,g,n,x,y,z);for(let i=0;i<k;i++)add(o,S(r,8),mat(c),rnd(-sp,sp),rnd(-sp,sp),rnd(-sp,sp));return o};
+dots(I,'Corpo di Cajal',-2,2.4,-1,0x7dd87d,18,.35,.16);dots(I,'Speckle nucleari',-2.6,-1.6,-1.5,0xff9bc2,22,.55,.13);dots(I,'Speckle nucleari',2.6,-2.6,-2,0xff9bc2,22,.55,.13);
+q=obj(2,I,'Eucromatina');for(let i=0;i<18;i++){const c=[rnd(-3,3),rnd(-3,3),rnd(-3,0)];const p=[];for(let j=0;j<6;j++)p.push(c.map(v=>v+rnd(-1,1)));add(q,tube(p,.05),mat(0xc9b0f5))}
+q=obj(2,I,'Eterocromatina');for(let i=0;i<20;i++){const a=i*.314,x=4.8*Math.cos(a),y=4.8*Math.sin(a),p=[];for(let j=0;j<9;j++)p.push([x+rnd(-.4,.4),y+rnd(-.4,.4),rnd(-.8,0)]);add(q,tube(p,.1),mat(0x54338c))}
+const prot=(n,x,y,z,c,cargo)=>{const o=obj(2,TR,n,x,y,z);add(o,Tor(.32,.16,4.6),mat(c,1,1));if(cargo)add(o,S(.2),mat(0xffffff,1,1));return o};
+prot('Importina',-6.9,2,0,0xffa94d,1);prot('Importina',-4,.3,.2,0xffa94d,1);prot('Esportina',3.7,2.8,0,0x7fa8ff,1);prot('Esportina',6.9,-2,0,0x7fa8ff,1);
+dots(TR,'Ran',-1,-3.2,0,0xffe066,5,.7,.16);dots(TR,'RanGEF',.1,-3.4,.2,0xff6b6b,2,.3,.28);dots(TR,'RanGAP',0,6.8,0,0x8ce99a,3,.4,.25);
+
+/* Vista 4: mitocondrio */
+const MM='Membrane e compartimenti',G='Genoma e sintesi',cg=(r,l)=>{const g=new T.CapsuleGeometry(r,l,16,64);g.rotateZ(Math.PI/2);return g};
+shell(3,MM,'Membrana mitocondriale esterna',cg(4,8),mat(0xd9574f,.45,1));shell(3,MM,'Spazio intermembrana',cg(3.75,8),mat(0xffe0a8,.14,1));
+shell(3,MM,'Membrana mitocondriale interna',cg(3.45,8),mat(0xf08a6a,.45,1)).userData.zoom=4;shell(3,MM,'Matrice mitocondriale',cg(3.3,8),mat(0x8a3b45,.3,1));
+for(let i=0;i<9;i++){q=obj(3,MM,'Cresta mitocondriale',-4.4+i*1.1,i%2?.95:-.95,0);q.userData.zoom=4;const d=add(q,C(2.35,2.35,.2,40),mat(0xffb08a,1,1));d.rotation.z=Math.PI/2;add(q,Tor(2.35,.14),mat(0xffc9a8,1,1)).rotation.y=Math.PI/2}
+for(const[x,y]of[[-3.8,2],[.6,-2.1],[3.9,1.9]]){q=obj(3,G,'DNA mitocondriale',x,y,.2);add(q,Tor(.45,.07),mat(0x8ee6ff));add(q,Tor(.45,.07),mat(0x4aa8ff)).rotation.x=.35}
+for(let i=0;i<26;i++){q=obj(3,G,'Mitoribosoma',-5+i*.4,(i%4<2?1:-1)*rnd(.3,2.6),rnd(-.6,0));add(q,S(.14,8),mat(0xf3e9c6));add(q,S(.1,8),mat(0xf3e9c6),0,.18)}
+
+/* Vista 5: membrane mitocondriali, esterna in alto, matrice in basso */
+const CR='Catena respiratoria',TL='Traslocatori';
+for(const[n,y,c]of[['Membrana mitocondriale esterna',3.5,0xd9574f],['Membrana mitocondriale interna',-1,0xf08a6a]]){q=obj(4,MM,n,0,y,0);for(let x=-10;x<=10;x+=.5)for(const z of[-1,-.5,0,.5,1])for(const d of[-.42,.42])add(q,S(.2,8),mat(c),x,d,z-.4)}
+const pr=(g,n,x,y,c,parts)=>{const o=obj(4,g,n,x,y,.9);parts.forEach(([px,py,r,h])=>cap(add(o,S(.01),mat(c),px,py),h,r,mat(c)));return o};
+pr(TL,'Traslocatore TOM',-7,3.5,0x6fe0d0,[[-.35,0,.3,1],[.35,0,.3,1]]);pr(TL,'Traslocatore SAM',5,3.5,0x9be08f,[[0,0,.5,.8],[0,-.6,.35,.2]]);
+pr(TL,'Traslocatore TIM',-7,-1,0x3fb8aa,[[-.25,0,.3,1.1],[.3,0,.25,1.1]]);pr(TL,'Traslocatore OXA',8.8,-1,0x7ddc8a,[[0,0,.45,1]]);
+pr(CR,'Complesso I',-4.8,-1,0x6a9bff,[[.3,0,.4,1.6],[-.3,-1.6,.45,1.4]]);pr(CR,'Complesso II',-2.8,-1,0xb08cff,[[0,-.2,.35,.7],[0,-1.2,.5,.3]]);
+pr(CR,'Complesso III',.1,-1,0xf2a541,[[-.35,0,.38,1.7],[.35,0,.38,1.7]]);pr(CR,'Complesso IV',2.8,-1,0xff7a90,[[0,0,.62,1.2],[0,.6,.35,.3]]);
+for(const x of[-3.7,-1.4]){q=pr(CR,'Coenzima Q',x,-1,0xffe066,[[0,0,.22,0]])}
+for(const x of[1,1.9]){pr(CR,'Citocromo c',x,.15,0xff4d4d,[[0,0,.3,0]])}
+q=pr(CR,'ATP sintasi',5.6,-1,0xe8d15a,[[0,-1,.18,1.4]]);for(let i=0;i<8;i++)cap(add(q,S(.01),mat(0),.45*Math.cos(i*.785),0,.45*Math.sin(i*.785)),.8,.18,mat(0xd9a93a));
+for(let i=0;i<6;i++)add(q,S(.42),mat(i%2?0xffe999:0xe8b93a),.48*Math.cos(i*1.047),-2.2,.48*Math.sin(i*1.047));add(q,tube([[.45,0,0],[1.1,-.6,0],[1,-2,0],[.3,-2.7,0]],.1),mat(0xc9a227));
+
+/* Vista 6: procarioti */
+const bac=(x,g,layers,flag)=>{const G2=g;layers.forEach(([n,r,c,a])=>{const o=shell(5,G2,n+' ('+g+')',new T.CapsuleGeometry(r,5,12,48),mat(c,a,1));o.position.x=x});
+let o=obj(5,G2,'Nucleoide ('+g+')',x,.4,0),p=[];for(let i=0;i<60;i++)p.push([rnd(-1,1),rnd(-2,2),rnd(-.8,.3)]);add(o,tube(p,.07),mat(0x8ee6ff));
+o=obj(5,G2,'Plasmide ('+g+')',x+.6,-2.7,.4);add(o,Tor(.4,.07),mat(0xffe066));
+o=obj(5,G2,'Ribosomi ('+g+')',x);for(let i=0;i<70;i++)add(o,S(.11,6),mat(0xf3e9c6),rnd(-1.3,1.3),rnd(-3,3),rnd(-1.2,.2));
+const R0=layers[layers.length-1][1];o=obj(5,G2,flag+' ('+g+')',x,-2.5-R0,0);const h=[];for(let i=0;i<30;i++)h.push([Math.sin(i*.6)*.5*Math.min(1,i/5),-i*.18,Math.cos(i*.6)*.3]);add(o,tube(h,.09),mat(0xff9d6b));return R0};
+const hairs=(x,g,r)=>{let o=obj(5,g,'Fimbrie ('+g+')',x);for(let i=0;i<70;i++){const a=rnd(0,6.28),y=rnd(-2.5,2.5),c=Math.cos(a),w=Math.sin(a);add(o,tube([[r*c,y,r*w],[(r+.7)*c,y+.15,(r+.7)*w]],.025),mat(0xd9e6ff))}
+o=obj(5,g,'Pilo ('+g+')',x);add(o,tube([[r,1,0],[r+1,1.8,.3],[r+1.8,2.9,.3]],.09),mat(0xff8ac2))};
+hairs(-8,'Gram positivo',bac(-8,'Gram positivo',[['Membrana plasmatica',1.75,0xe59a7a,.5],['Parete',2.3,0x9d6bd6,.45],['Capsula',2.7,0x9be08f,.16]],'Flagello'));
+hairs(0,'Gram negativo',bac(0,'Gram negativo',[['Membrana plasmatica',1.75,0xe59a7a,.5],['Parete',1.95,0x9d6bd6,.4],['Membrana esterna',2.3,0xf2a541,.4],['Capsula',2.7,0x9be08f,.16]],'Flagello'));
+bac(8,'Archeobatterio',[['Membrana plasmatica',1.8,0x55d6c2,.5],['Parete',2.2,0xc2b280,.35]],'Archeoflagello');
+
+/* Vista 7: DNA e cromosomi */
+const D='DNA e cromatina',CH='Cromosomi';const ob=(v,g,n,x=0,y=0)=>obj(v,g,n,x,y);
+const helix=(x,y,ph)=>{const p=[];for(let i=0;i<=48;i++){const a=i*.45+ph;p.push([x+i*.13,y+Math.sin(a)*.7,Math.cos(a)*.7])}return p};
+q=ob(6,D,'Doppia elica del DNA');for(const f of[0,2.4])add(q,tube(helix(-10,5,f),.12),mat(0x4aa8ff));
+for(let i=0;i<30;i++){const x=-9.9+i*.21,a=i*.21/.13*.45;const n=ob(6,D,'Nucleotide',x,5);add(n,tube([[0,Math.sin(a)*.7,Math.cos(a)*.7],[0,Math.sin(a+2.4)*.7,Math.cos(a+2.4)*.7]],.045),mat([0xffd45c,0xff8a8a,0x8ce99a,0xc9a0ff][i%4]))}
+const nuc=(x,y,k)=>{const h=ob(6,D,'Istoni (ottamero)',x,y);for(let i=0;i<8;i++)add(h,S(.34*k),mat(0xf2a541),(i%2-.5)*.5*k,((i>>1)%2-.5)*.5*k,((i>>2)-.5)*.5*k);
+const n=ob(6,D,'Nucleosoma',x,y),p=[];for(let i=0;i<=40;i++){const a=i/40*10.7;p.push([Math.cos(a)*.75*k,Math.sin(a)*.75*k,(i/40-.5)*.7*k])}add(n,tube(p,.09*k),mat(0x4aa8ff))};
+nuc(2,5,1.3);add(ob(6,D,'Istone H1',2,3.85),S(.35),mat(0xff6b6b));
+q=ob(6,D,'Istone acetilato',5,5);add(q,S(.6),mat(0xf2a541));add(q,tube([[0,.5,0],[.4,1.2,0],[1.1,1.3,0]],.08),mat(0xf2a541));add(q,S(.2),mat(0x8ce99a),1.1,1.3);
+q=ob(6,D,'DNA metilato',8,5);add(q,tube([[-1,0,0],[0,.3,0],[1,0,0]],.12),mat(0x4aa8ff));for(const x of[-.5,.4])add(q,S(.22),mat(0xffffff),x,.55);
+q=ob(6,D,'Fibra di 30 nm',-7,1);for(let i=0;i<24;i++){const a=i*1.047;add(q,S(.45),mat(0xf2a541),i*.22,Math.cos(a)*.8,Math.sin(a)*.8)}
+q=ob(6,D,'Condensina',1.5,1);add(q,Tor(1,.08),mat(0x7ddc8a));for(const x of[-.3,.3])add(q,S(.3),mat(0x7ddc8a),x,-1);
+const chr=(o,x,y,k,c,h)=>{for(const d of[-1,1]){add(o,tube([[x+d*.55*k,y+h*k,0],[x+d*.08*k,y,0],[x+d*.55*k,y-h*1.3*k,0]],.17*k),mat(c))}};
+q=ob(6,CH,'Cromatidi fratelli');chr(q,6.5,1,1.6,0x9d6bd6,1.2);add(ob(6,CH,'Centromero',6.5,1),S(.34),mat(0xff6b6b));
+q=ob(6,CH,'Telomeri');for(const d of[-1,1])for(const y of[1.92*1.6-1.3,-2.5])add(q,S(.32),mat(0xffd45c),6.5+d*.88,y>0?2.92:1-2.5);
+q=ob(6,CH,'Cariotipo umano');for(let i=0;i<46;i++){const p=i>>1,h=p==22?(i%2?.25:.55):.75-p*.022;{const x=-9.5+(p%8)*2.7+(i%2)*.7,y=-2.8-Math.floor(p/8)*2.4;chr(q,x,y,.5,0x7658b5,h);for(const b of[.3,.7])for(const d of[-1,1])add(q,S(.11,6),mat(0xffffff),x+d*.5*(.08+.47*b),y+h*.5*b,.05)}}
+
+/* Vista 8: matrice e giunzioni */
+const JN='Giunzioni',MX='Matrice extracellulare',CE='Cellule';
+for(const d of[-1,1]){shell(7,CE,'Membrana plasmatica',new T.BoxGeometry(6,10,3),mat(0xe59a7a,.2)).position.set(d*3.5,1,0)}
+const bridge=(n,y,c,k,gap,r)=>{const o=ob(7,JN,n,0,y);for(let i=0;i<k;i++)for(const z of[-.8,0,.8])add(o,C(r,r,1.1,8),mat(c),0,(i-(k-1)/2)*gap,z).rotation.z=Math.PI/2;return o};
+bridge('Giunzione occludente',5,0xffd45c,3,.3,.1);bridge('Giunzione aderente (caderine)',3.4,0x7ddc8a,4,.28,.07);bridge('Desmosoma (caderine)',1.3,0xc9a0ff,5,.25,.07);bridge('Giunzione comunicante',-.9,0x6fe0d0,3,.5,.2);bridge('CAM',-2.7,0xff8ac2,2,.6,.08);
+const plaque=(x,y,n,c)=>add(ob(7,JN,n,x,y),new T.BoxGeometry(.22,1.3,2.2),mat(c));
+for(const d of[-1,1]){plaque(d*.65,1.3,'Placca desmosomiale',0x8d6fc4);q=ob(7,CE,'Filamenti di actina');add(q,tube([[d*.6,3.4,1],[d*3,3.6,.5],[d*6,3.3,0]],.06),mat(0xff6f7d));
+q=ob(7,CE,'Filamenti intermedi');add(q,tube([[d*.7,1.3,0],[d*3,.6,.5],[d*4,-2,0],[d*3.5,-3.8,0]],.1),mat(0xb8b0a2));
+add(ob(7,JN,'Emidesmosoma',d*3.5,-4),new T.BoxGeometry(1.6,.3,2),mat(0x8d6fc4));for(const x of[2.9,3.5,4.1,1.6,5.5])cap(add(ob(7,JN,'Integrina',d*x,-4.45),S(.01),mat(0)),.55,.09,mat(0xffa94d))}
+add(ob(7,MX,'Lamina basale',0,-5),new T.BoxGeometry(15,.35,4),mat(0x6a8caf));
+for(const y of[-6.4,-7.6]){q=ob(7,MX,'Collagene',0,y);for(const f of[0,2.09,4.19]){const p=[];for(let i=0;i<60;i++){const x=-7+i*.24;p.push([x,.22*Math.sin(x*3+f),.22*Math.cos(x*3+f)-.5])}add(q,tube(p,.09),mat(0xf3e9c6))}}
+for(const x of[-5,3]){q=ob(7,MX,'Proteoglicano',x,-7);add(q,C(.1,.1,1.8),mat(0x55d6c2),0,0,.8);for(let i=0;i<14;i++){const d=i%2?1:-1,y=-.8+i*.12;add(q,tube([[0,y,.8],[d*.4,y+.15,1],[d*.8,y,.8]],.035),mat(0x8ce99a))}}
+q=ob(7,MX,'Glicosaminoglicano (acido ialuronico)',0,-8.6);for(let i=0;i<40;i++)add(q,S(.13,6),mat(i%2?0x8ce99a:0x55d6c2),-4+i*.2,.3*Math.sin(i*.5));
+q=ob(7,MX,'Fibronectina',-1.5,-5.9);for(const d of[-1,1])add(q,tube([[0,-.7,1],[d*.4,0,1],[d*.8,.5,1]],.11),mat(0x6a9bff));
+q=ob(7,MX,'Laminina',5.8,-5.8);add(q,C(.08,.08,1.8),mat(0xd87fb0),0,0,1.5);add(q,C(.08,.08,1.2),mat(0xd87fb0),0,.35,1.5).rotation.z=Math.PI/2;
+q=ob(7,MX,'Metalloproteinasi',.8,-6.8);add(q,new T.TorusGeometry(.4,.2,8,24,4.7),mat(0xff6b6b),0,0,1.2);
+
+/* Vista 9: virus */
+const VN='Virus senza involucro',VE='Virus con involucro',BF='Batteriofago',RV='Retrovirus';
+const ico=(g,n,x,y,r,c,a=.4)=>{const o=ob(8,g,n,x,y);o.userData.shell=1;add(o,new T.IcosahedronGeometry(r),mat(c,a));return o};
+const na=(g,n,x,y,r,c)=>{const o=ob(8,g,n,x,y),p=[];for(let i=0;i<30;i++)p.push([rnd(-r,r),rnd(-r,r),rnd(-r,r)]);add(o,tube(p,.07),mat(c))};
+const spikes=(g,n,x,y,r)=>{const o=ob(8,g,n,x,y);for(let i=0;i<40;i++){const h=1-2*(i+.5)/40,w=Math.sqrt(1-h*h),a=i*2.4;add(o,S(.2,8),mat(0xffd45c),(r+.25)*w*Math.cos(a),(r+.25)*h,(r+.25)*w*Math.sin(a))}};
+ico(VN,'Capside',-6,4,2.2,0x6a9bff);na(VN,'Acido nucleico',-6,4,1,0xffe066);
+ico(VE,'Involucro membranoso',5,4,2.6,0xe59a7a);ico(VE,'Capside',5,4,1.5,0x6a9bff);na(VE,'Acido nucleico',5,4,.7,0xffe066);spikes(VE,'Glicoproteine virali',5,4,2.5);
+ico(BF,'Testa (capside)',-5,-3,1.8,0x9d8cf0);na(BF,'DNA virale',-5,-3,.8,0xffe066);add(ob(8,BF,'Coda',-5,-6),C(.35,.35,2.6),mat(0xb8b0a2));
+q=ob(8,BF,'Fibre della coda',-5,-7.3);for(let i=0;i<6;i++){const a=i*1.047;add(q,tube([[0,0,0],[1.1*Math.cos(a),.3,1.1*Math.sin(a)],[1.6*Math.cos(a),-.9,1.6*Math.sin(a)]],.08),mat(0xd9d2c4))}
+ico(RV,'Involucro membranoso',5,-4,2.6,0xe59a7a);spikes(RV,'Glicoproteine virali',5,-4,2.5);ico(RV,'Capside',5,-4,1.6,0x55d6c2);
+for(const d of[-.4,.4]){const o=ob(8,RV,'RNA virale',5+d,-4);add(o,tube([[0,-1,0],[d,-.3,.3],[-d,.4,-.3],[0,1,0]],.07),mat(0xffe066))}
+for(const d of[-.7,.7])add(ob(8,RV,'Trascrittasi inversa',5+d,-4.4),S(.28),mat(0xff6b6b));
+
+const B=(v,g,n,x,y,r,c,z=0,a=1)=>{const o=obj(v,g,n,x,y);add(o,S(r),mat(c,a),0,0,z);return o},W=(v,g,n,p,r,c)=>{const o=obj(v,g,n);add(o,tube(p,r),mat(c));return o};
+/* Vista 10: flusso dell'informazione */
+const RE='Replicazione',TS='Trascrizione e maturazione',TD='Traduzione e degradazione';
+for(const d of[1,-1]){W(9,RE,'Filamento stampo',[[-10,7+d*1.5,0],[-2,7+d*1.5,0],[0,7,0]],.12,0x4aa8ff);W(9,RE,'Filamento stampo',[[0,7,0],[2,7+d*.4,0],[4,7-d*.4,0],[6,7+d*.4,0],[10,7,0]],.12,0x4aa8ff)}
+W(9,RE,'Filamento continuo',[[-10,8,0],[-5,8,0],[-1.4,8,0]],.12,0x8ce99a);B(9,RE,'DNA polimerasi',-1.4,8.2,.55,0xf2a541);
+for(const x of[-9,-6,-3]){W(9,RE,'Frammento di Okazaki',[[x-.6,6,0],[x+1.2,6,0]],.12,0x8ce99a);W(9,RE,'Primer di RNA',[[x+1.25,6,0],[x+1.9,6,0]],.14,0xff6b6b)}
+B(9,RE,'DNA polimerasi',-3.8,5.8,.55,0xf2a541);B(9,RE,'DNA ligasi',-7,5.8,.4,0xc9a0ff);B(9,RE,'Primasi',-.9,5.6,.42,0xff8ac2);
+add(obj(9,RE,'DNA elicasi',0,7),Tor(.65,.3),mat(0x7ddc8a)).rotation.y=Math.PI/2;add(obj(9,RE,'Topoisomerasi',7,7),Tor(.55,.22,4.8),mat(0xd87fb0)).rotation.y=1;
+W(9,TS,'DNA',[[-10,1.5,0],[0,1.5,0],[10,1.5,0]],.14,0x4aa8ff);
+for(const[n,x,c]of[['Enhancer',-8.5,0x8ce99a],['Silencer',-6,0xff6b6b],['Promotore prossimale',-2.6,0xc9a0ff],['TATA box',-.8,0xffd45c]])W(9,TS,n,[[x-.6,1.5,0],[x+.6,1.5,0]],.25,c);
+B(9,TS,'Fattore di trascrizione specifico (recettore steroideo)',-8.5,2.2,.5,0x6fe0d0);B(9,TS,'Fattori di trascrizione generali',-.5,2.1,.45,0xe8d15a);B(9,TS,'RNA polimerasi II',.8,2,.85,0x9d8cf0,0,.8);
+W(9,TS,'RNA nascente',[[.8,2,.8],[1.5,3,1],[2.6,2.8,.8],[3,3.7,.5]],.08,0xff9d6b);B(9,TS,'RNA polimerasi I',6,2,.7,0x7658b5);B(9,TS,'RNA polimerasi III',8.5,2,.7,0xb08cff);
+W(9,TS,'Introne',[[-6,-1.5,0],[-7,-.4,0],[-5,-.4,0],[-6,-1.5,0]],.09,0xb8b0a2);B(9,TS,'Spliceosoma',-6,-1.5,.8,0x55d6c2,0,.6);W(9,TS,'snRNA',[[-6.5,-1.2,.6],[-6,-1.8,.8],[-5.4,-1.3,.6]],.07,0xffe066);
+B(9,TS,'Cap 5′',-3.8,-1.5,.35,0xff6b6b);W(9,TS,'Regione 5′ non tradotta',[[-3.5,-1.5,0],[-2.3,-1.5,0]],.11,0xc9a0ff);W(9,TS,'Sequenza codificante',[[-2.3,-1.5,0],[2,-1.5,0]],.11,0xff9d6b);W(9,TS,'Regione 3′ non tradotta',[[2,-1.5,0],[3.8,-1.5,0]],.11,0xc9a0ff);W(9,TS,'Coda di poli-A',[[3.8,-1.5,0],[5,-1.1,0],[6,-1.7,0]],.11,0x8ce99a);W(9,TS,'miRNA',[[2.4,-1.15,0],[3.4,-1.15,0]],.08,0xffffff);
+W(9,TD,'mRNA',[[-10,-6,0],[-6,-6,0],[-2,-6,0]],.1,0xff9d6b);B(9,TD,'Subunità ribosomiale maggiore',-6,-4.7,1.3,0x8d9fd0,-.3,.5);B(9,TD,'Subunità ribosomiale minore',-6,-6.6,.85,0xb0bde8,-.3,.6);
+for(const x of[-6.5,-5.6]){W(9,TD,'tRNA',[[x,-5.8,.3],[x,-5,.4],[x-.3,-4.7,.4],[x,-4.6,.4],[x,-4.2,.4]],.11,0x8ce99a)}W(9,TD,'Catena polipeptidica nascente',[[-6.5,-4.2,.4],[-7.5,-3.5,.6],[-8.5,-4,.4],[-9,-3,.5]],.12,0xf2a541);
+B(9,TD,'Amminoacil-tRNA sintetasi',-.5,-4.5,.8,0xe06c75);add(obj(9,TD,'Chaperone',2,-4.5),C(.8,.8,1.5,14,true),mat(0x55d6c2));
+for(let i=0;i<4;i++)B(9,TD,'Ubiquitina',4.3+i*.45,-4+i*.25,.28,0xffe066);q=obj(9,TD,'Proteasoma',7,-5.5);for(let i=0;i<6;i++)add(q,C(i%5?.9:1.1,i%5?.9:1.1,.45),mat(i%5?0xff8d5c:0xffc2a0),0,i*.5-1.2);
+
+/* Vista 11: segnalazione */
+const RC='Recettori',TZ='Trasduzione',SG='Molecole segnale';
+q=obj(10,'Membrana','Membrana plasmatica');for(let x=-11;x<=11;x+=.45)for(const y of[2.6,3.4])add(q,S(.2,8),mat(0xe59a7a),x,y,-.8);
+const hel=(n,x,k,rad,c)=>{const o=obj(10,RC,n,x,3);for(let i=0;i<k;i++)add(o,C(.18,.18,1.9,8),mat(c),rad*Math.cos(i*6.283/k),0,rad*Math.sin(i*6.283/k));return o};
+hel('Recettore-canale ionico',-9,5,.5,0x52c7e8);hel('Recettore accoppiato a proteine G',-5,7,.6,0x9d8cf0);
+for(const[n,x,c]of[['Recettore per l’insulina',3,0x7ddc8a],['Recettore per l’EGF',6.5,0x6a9bff]]){q=obj(10,RC,n,x,3);for(const d of[-.35,.35]){cap(add(q,S(.01),mat(c),d,.9),1,.3,mat(c));add(q,C(.1,.1,1.2),mat(c),d);add(q,S(.42),mat(c),d,-1)}}
+B(10,SG,'Ligando',-5,4.6,.35,0xffd45c);B(10,SG,'Insulina',3,5.3,.4,0xffa94d);B(10,SG,'EGF',6.5,5.3,.4,0xff8ac2);
+B(10,TZ,'Subunità α della proteina G',-4.6,1.6,.55,0xff6b6b);B(10,TZ,'Subunità βγ della proteina G',-5.6,1.7,.5,0xf2a541);add(obj(10,TZ,'Enzima effettore',-2.5,2.4),C(.55,.55,1),mat(0xc792ea));
+for(let i=0;i<8;i++)B(10,TZ,'Secondo messaggero',-2.5+rnd(-1,1),rnd(0,1.3),.17,0xffe066);
+B(10,TZ,'Ras (proteina G monomerica)',4.8,1.8,.5,0xff6b6b);B(10,TZ,'GEF',3.7,1,.45,0x8ce99a);B(10,TZ,'GAP',5.9,1,.45,0xe06c75);
+[['MAP chinasi chinasi chinasi (Raf)',0],['MAP chinasi chinasi (MEK)',-1.3],['MAP chinasi (ERK)',-2.6]].forEach(([n,y],i)=>B(10,TZ,n,6.5+i*.4,y,.55,0x55d6c2));
+B(10,SG,'Ormone steroideo',-9,5,.3,0xff8ac2);B(10,RC,'Recettore intracellulare',-9,-1,.65,0x6fe0d0);B(10,SG,'Ossido nitrico (NO)',-.5,4.5,.22,0xffffff);B(10,RC,'Guanilato ciclasi',0,0,.7,0xb08cff);B(10,'Nucleo','Nucleo',0,-7,3,0x8d6fc4);
+
+/* Vista 12: ciclo cellulare */
+const FS='Fasi',FU='Fuso mitotico',CR2='Cromosomi';
+const cel=(n,x,y,r=2.1)=>{const o=B(11,FS,n,x,y,r,0x7fc4d6,0,.16);o.userData.shell=1};
+const chrom=(x,y,c=0x9d6bd6,n='Cromosoma')=>{const o=obj(11,CR2,n,x,y);for(const d of[-1,1])add(o,tube([[d*.28,.45,0],[d*.06,0,0],[d*.28,-.45,0]],.09),mat(c))};
+const spin=(x,y)=>{for(const d of[-1,1]){B(11,FU,'Centrosoma',x,y+d*1.7,.18,0xffffff);for(const k of[-.6,.6]){W(11,FU,'Microtubulo del cinetocore',[[x,y+d*1.7,0],[x+k*.7,y+d*.7,0],[x+k,y,0]],.025,0x8ee6ff);W(11,FU,'Microtubulo astrale',[[x,y+d*1.7,0],[x+k*1.4,y+d*1.85,0]],.025,0xffe27a)}W(11,FU,'Microtubulo interpolare',[[x,y+d*1.7,0],[x+1.5,y+d*.6,0],[x+1.2,y-d*.4,0]],.025,0xc9d6e8)}};
+cel('Interfase',-10,4);B(11,FS,'Nucleo',-10,4,1,0x8d6fc4);
+cel('Profase',-5,4);chrom(-5.6,4.4);chrom(-4.4,3.6);B(11,FU,'Centrosoma',-6.2,5.2,.18,0xffffff);B(11,FU,'Centrosoma',-3.8,2.8,.18,0xffffff);
+cel('Metafase',0,4);spin(0,4);for(const x of[-.6,.6]){chrom(x,4);B(11,FU,'Cinetocore (complesso NDC80)',x,4,.14,0xff6b6b,.2)}
+cel('Anafase',5,4);spin(5,4);for(const x of[-.6,.6])for(const y of[-.8,.8])chrom(5+x,4+y,0x9d6bd6,'Cromatide separato');
+cel('Telofase e citodieresi',10,5,1.4);cel('Telofase e citodieresi',10,3,1.4);B(11,FS,'Nucleo',10,5.2,.6,0x8d6fc4);B(11,FS,'Nucleo',10,2.8,.6,0x8d6fc4);
+cel('Profase I',-8,-2);for(const d of[-1,1]){const c=d<0?0xff8a8a:0x6a9bff,c2=d<0?0x6a9bff:0xff8a8a;W(11,CR2,'Cromosoma omologo',[[-8+d*.6,-1,0],[-8+d*.3,-2,0],[-8+d*.15,-2.6,0]],.1,c);W(11,CR2,'Tratto scambiato per crossing over',[[-8+d*.15,-2.6,0],[-8+d*.6,-3.3,0]],.11,c2)}
+cel('Metafase I',-3,-2);chrom(-3.5,-2,0xff8a8a,'Cromosoma omologo');chrom(-2.5,-2,0x6a9bff,'Cromosoma omologo');
+cel('Metafase II',2,-2,1.6);chrom(2,-2,0xff8a8a);for(const[x,y]of[[6.5,-1],[8.7,-1],[6.5,-3.2],[8.7,-3.2]]){cel('Gamete',x,y,1);W(11,CR2,'Cromatide',[[x,y-.4,0],[x+.2,y,0],[x,y+.4,0]],.09,x<7?0xff8a8a:0x6a9bff)}
+
+/* Vista 13: morte cellulare */
+const NC='Necrosi',AP='Apoptosi',VA='Vie apoptotiche';
+B(12,NC,'Cellula necrotica rigonfia',-8,4,2.8,0xd9a08a,0,.25).userData.shell=1;for(let i=0;i<30;i++)B(12,NC,'Contenuto cellulare fuoriuscito',-8+rnd(-4,4),4+rnd(-3.6,3.6),.18,0xe8d15a);
+q=B(12,AP,'Cellula apoptotica',0,4,2,0xe59a7a,0,.4);q.userData.shell=1;for(let i=0;i<9;i++)add(q,S(.55),mat(0xe59a7a,.45),2*Math.cos(i*.7),2*Math.sin(i*.7));
+for(let i=0;i<6;i++)B(12,AP,'Cromatina condensata e frammentata',rnd(-1,1),4+rnd(-1,1),.35,0x54338c);for(const[x,y]of[[6,5.5],[8,3.5],[6.5,2.5]]){B(12,AP,'Corpo apoptotico',x,y,.8,0xe59a7a,0,.5).userData.shell=1;B(12,AP,'Cromatina condensata e frammentata',x,y,.3,0x54338c)}
+q=obj(12,VA,'Recettore di morte',-8,-2);for(const d of[-.4,0,.4])cap(add(q,S(.01),mat(0),d),2,.16,mat(0x6a9bff));B(12,VA,'Ligando di morte',-8,-.4,.55,0xffd45c);B(12,VA,'Caspasi iniziatrice (caspasi-8)',-8,-4,.6,0xff6b6b);
+q=obj(12,VA,'Mitocondrio',-2,-3);add(q,new T.CapsuleGeometry(1.2,2,10,24),mat(0xd9574f,.6)).rotation.z=1.57;add(obj(12,VA,'Poro BAX/BAK (MOMP)',-.5,-2),Tor(.35,.14),mat(0xffffff),0,0,.9);
+B(12,VA,'BCL-2 (anti-apoptotica)',-3,-1.6,.4,0x8ce99a,1);for(let i=0;i<6;i++)B(12,VA,'Citocromo c',rnd(.2,1.8),rnd(-2.5,-1),.18,0xff4d4d);
+q=obj(12,VA,'Apoptosoma',4,-2.5);for(let i=0;i<7;i++){const a=i*.898;cap(add(q,S(.01),mat(0),.65*Math.cos(a),.65*Math.sin(a)),.9,.18,mat(0x9d8cf0));q.children[i].rotation.z=a-1.57}
+B(12,VA,'Caspasi iniziatrice (caspasi-9)',4,-2.5,.45,0xff8d5c,.4);B(12,VA,'Caspasi esecutrice (caspasi-3)',8,-4,.6,0xc2559b);
+
+/* Forme compatte: nome,x,y,forma,colore,raggio */
+const X=(v,g,list)=>list.split(';').map(t=>{const[n,x,y,f,c,r]=t.split(',');const o=obj(v,g,n,+x,+y),k=+r;
+add(o,f=='t'?Tor(k,k*.3):f=='c'?new T.CapsuleGeometry(k*.5,k*1.4,8,16):f=='x'?new T.BoxGeometry(k*2,k,k):f=='i'?new T.IcosahedronGeometry(k,1):S(k),mat('#'+c));return o});
+const chain=(v,g,n,x,y,len,c,amp=.3)=>W(v,g,n,Array.from({length:len},(_,i)=>[x+i*.4,y+Math.sin(i*1.4)*amp,Math.cos(i*1.4)*amp]),.13,c);
+
+/* 14: macromolecole */
+X(13,'Zuccheri e lipidi','Monosaccaride,-9,4,t,ffd45c,.8;Colesterolo,6,4,t,ffa94d,.6;Colesterolo,7,4.3,t,ffa94d,.6;Colesterolo,8,4,t,ffa94d,.6');
+for(let i=0;i<9;i++)X(13,'Zuccheri e lipidi',`Polisaccaride,${-6+i*.8},${4+(i%2)*.3},t,ffd45c,.32`);
+for(const d of[0,.7,1.4])chain(13,'Zuccheri e lipidi','Trigliceride',.5,3.4+d,9,0xffa94d,.12);
+X(13,'Proteine','Amminoacido,-9,0,o,8ce99a,.6;Legame peptidico,-5.8,0,c,ff6b6b,.25;Amminoacido,-6.6,0,o,8ce99a,.6;Amminoacido,-5,0,o,8ce99a,.6;Dominio proteico,5,-4,i,6a9bff,1.3;Dominio proteico,7,-4,i,b08cff,1.1;Sito attivo,5,-3,t,ff6b6b,.45;Substrato,4.2,-1.8,o,ffd45c,.4');
+for(let i=0;i<10;i++)X(13,'Proteine',`Struttura primaria,${-3+i*.6},0,o,8ce99a,.28`);
+W(13,'Proteine','Struttura secondaria (alfa elica)',Array.from({length:40},(_,i)=>[-9+i*.1,-4+Math.sin(i*.7)*.8,Math.cos(i*.7)*.8]),.18,0xff8ac2);
+for(const d of[0,.6,1.2])chain(13,'Proteine','Struttura secondaria (foglietto beta)',-4,-4.8+d,8,0x52c7e8,.1);
+W(13,'Proteine','Struttura terziaria',Array.from({length:30},()=>[1+rnd(-1.2,1.2),-4+rnd(-1.2,1.2),rnd(-1,1)]),.2,0xf2a541);
+X(13,'Proteine','Struttura quaternaria,9,0,i,6a9bff,.9;Struttura quaternaria,10.2,0,i,ff8a8a,.9;Struttura quaternaria,9.6,1.1,i,8ce99a,.9');
+
+/* 15: smistamento e traffico */
+const MB=(v,n,y,c)=>{const o=obj(v,'Membrane',n,0,y);for(let x=-11;x<=11;x+=.45)for(const d of[-.3,.3])add(o,S(.2,8),mat(c),x,d,-.8)};
+MB(14,'Membrana del reticolo endoplasmatico',4,0x4fb3bf);MB(14,'Membrana plasmatica',-6,0xe59a7a);
+X(14,'Reticolo endoplasmatico','Ribosoma,-9,2.6,o,f3e9c6,.8;SRP,-7.8,2.8,c,ff8ac2,.5;Recettore di SRP,-7,3.5,o,c9a0ff,.45;Traslocone,-5.5,4,t,7ddc8a,.6;Peptidasi del segnale,-4.3,4.5,o,ff6b6b,.4;Calnexina,-2.6,4.5,c,6a9bff,.5;Calreticulina,-1.3,5.3,o,6fe0d0,.45;Chaperone BiP,.2,5.3,o,f2a541,.5;Sensore UPR IRE1,4.6,4,c,e8d15a,.6;Sensore UPR PERK,5.8,4,c,ffa94d,.6;Sensore UPR ATF6,7,4,c,ff9d6b,.6;Dislocone ERAD,9,4,t,e06c75,.6;Perossina,9.5,0,t,6fbf5a,.6;Perossisoma,9.5,-1.8,o,6fbf5a,1');
+for(const d of[-1,0,1])W(14,'Reticolo endoplasmatico','Immunoglobulina',[[2+d*.0,5,0],[2,5.8,0],[2+d*.7,6.6,0]],.18,0xffffff);
+for(const[n,x,c]of[['Vescicola rivestita da COPII',-8,0xff8a8a],['Vescicola rivestita da COPI',-5,0x6a9bff],['Vescicola rivestita da clatrina',-2,0xffd45c]]){const o=B(14,'Vescicole',n,x,.5,.8,0xc9d6e8,0,.6);const m=mat(c);m.wireframe=true;add(o,new T.IcosahedronGeometry(1.1,1),m)}
+B(14,'Vescicole','Vescicola',2,.5,1,0xc9d6e8,0,.45);X(14,'Fusione','Rab,.8,1.2,o,c792ea,.35;v-SNARE,2.6,-.5,c,ff6b6b,.35;t-SNARE,3,-1.3,c,6a9bff,.35;SNAP,4,-.9,o,8ce99a,.4;NSF,5.2,-.9,t,f2a541,.55');
+X(14,'Recettori','Recettore della transferrina,-8,-5.4,c,ff8ac2,.6;Recettore LDL,-4,-5.4,c,ffd45c,.6;EGFR,0,-5.4,c,6a9bff,.6;Recettore del mannosio-6-fosfato,4,-5.4,c,7ddc8a,.6;Transferrina,-8,-4.2,o,ff8ac2,.4;LDL,-4,-3.9,o,e8d15a,.8;EGF,0,-4.3,o,ff9d6b,.35;Lisosoma,8,-3.5,o,c2559b,1.2');
+
+/* 16: citoscheletro */
+const MT='Microtubuli',AF='Actina e filamenti intermedi',CL='Cellule e apparati';
+for(let i=0;i<13;i++)for(let j=0;j<14;j++){const a=i*.483;B(15,MT,j%2?'β-tubulina':'α-tubulina',-10+j*.36+i*.028,6+.8*Math.cos(a),.2,j%2?0x8ee6ff:0x4aa8ff,.8*Math.sin(a))}
+X(15,MT,'Cappuccio di GTP,-4.6,6,t,ffd45c,.8;γ-TuRC,-11,6,t,ff8ac2,.8;Chinesina,-8,7.5,c,ff6b6b,.5;Dineina,-6,4.4,c,f2a541,.65;MAP non motrice,-9,4.8,x,c9a0ff,.6;Vescicola trasportata,-8,8.7,o,c9d6e8,.6').forEach(o=>{if(/TuRC|GTP/.test(o.userData.name))o.rotation.y=1.57});
+const rod=(n,x,y,k,r,len,c,rad)=>{const o=obj(15,MT,n,x,y);for(let i=0;i<k;i++)add(o,C(rad,rad,len,8),mat(c),r*Math.cos(i*6.283/k),0,r*Math.sin(i*6.283/k)).parent.rotation.x=1.2;return o};
+rod('Centriolo',0,6,9,.8,1.8,0xffe27a,.18);let a=rod('Assonema di ciglio e flagello (9+2)',4,6,9,1.1,2.4,0x8ee6ff,.17);for(const x of[-.2,.2])add(a,C(.13,.13,2.4),mat(0xffffff),x);for(let i=0;i<9;i++)add(a,S(.13,8),mat(0xf2a541),.88*Math.cos(i*.698+.25),0,.88*Math.sin(i*.698+.25));
+for(const f of[0,3.14])for(let i=0;i<18;i++)B(15,AF,'Filamento di actina',-10+i*.35,2+.3*Math.sin(i*.45+f),.24,0xff6f7d,.3*Math.cos(i*.45+f));
+W(15,AF,'Ramificazione di actina',[[-7,2,0],[-5.8,3.2,0]],.2,0xff9aa5);X(15,AF,'Complesso Arp2/3,-7,2,o,ffd45c,.45;Miosina,-8.5,1,c,9d8cf0,.6;Rho,7,2,o,8ce99a,.45;Rac,8.2,2,o,6fe0d0,.45;CDC42,9.4,2,o,6a9bff,.45;Nesprina,9,6,c,ff8ac2,.45;Proteina SUN,9,4.8,c,c9a0ff,.45');
+for(let i=0;i<4;i++)W(15,AF,'Filamento intermedio',Array.from({length:30},(_,j)=>[-2+j*.2,2+.25*Math.sin(j*.6+i*1.57),.25*Math.cos(j*.6+i*1.57)]),.1,0xb8b0a2);
+for(const x of[-10,-6])W(15,CL,'Linea Z',[[x,-1,0],[x,-4,0]],.14,0xffffff);for(const y of[-1.4,-2.5,-3.6]){for(const x of[-10,-7.6])W(15,CL,'Filamento sottile del sarcomero',[[x,y,0],[x+1.6,y,0]],.08,0xff6f7d);W(15,CL,'Filamento spesso di miosina',[[-9.2,y-.45,0],[-6.8,y-.45,0]],.18,0x9d8cf0)}
+W(15,CL,'Membrana plasmatica',[[-4,-1,0],[0,-1,0]],.2,0xe59a7a);W(15,CL,'Distrofina',[[-2,-1.2,0],[-2.4,-2,0],[-1.6,-2.6,0],[-2,-3.4,0]],.13,0xffd45c);W(15,CL,'Filamento di actina',[[-4,-3.5,0],[0,-3.5,0]],.12,0xff6f7d);
+B(15,CL,'Neutrofilo in migrazione',3.5,-2.5,1.5,0xd9e6ff,0,.45).userData.shell=1;X(15,CL,'Lamellipodio,5.3,-2.5,c,d9e6ff,.9;Nucleo lobato,2.8,-2.3,o,8d6fc4,.5;Nucleo lobato,3.6,-2.9,o,8d6fc4,.5;Testa dello spermatozoo,8,-2.5,o,9fc8ff,.7;Pezzo intermedio,9,-2.5,c,d9574f,.4').forEach(o=>{if(/Lamel|Pezzo/.test(o.userData.name))o.rotation.z=1.57});chain(15,CL,'Flagello',9.6,-2.5,12,0x8ee6ff);
+
+/* 17: regolatori del ciclo e gametogenesi */
+const RG='Regolatori',GM='Gametogenesi';
+[['Ciclina D','Cdk4/6',-9],['Ciclina E','Cdk2',-6],['Ciclina A','Cdk2',-3],['Ciclina B','Cdk1',0]].forEach(([c,k,x])=>{X(16,RG,`${k},${x},6,o,6a9bff,.75;${c},${x+.8},6.4,o,ffa94d,.55`)});
+X(16,RG,'Inibitore di CDK (p21),-9,7.4,c,ff6b6b,.5;Rb,3.5,6,o,c9a0ff,.8;E2F,4.6,6,o,8ce99a,.55;Gruppo fosfato,3.3,7,o,ffd45c,.25;p53,7,6,i,ff8ac2,.9;APC/C (ciclosoma),10,6,i,55d6c2,1.2;Securina,-9,3.6,c,e8d15a,.5;Separasi,-8,3.6,o,e06c75,.6;Coesina,-6,3.6,t,7ddc8a,.6;Cellula staminale,3,3.4,o,9be08f,1;Cellula staminale figlia,6,3.4,o,9be08f,.7;Cellula differenziata,8,3.4,x,f2a541,.6');
+X(16,GM,'Spermatogonio,-7,1,o,6a9bff,.8;Spermatocita primario,-7,-1,o,6a9bff,.9;Spermatocita secondario,-8,-3,o,6a9bff,.65;Spermatocita secondario,-6,-3,o,6a9bff,.65;Ovogonio,5,1,o,ff8ac2,.8;Ovocita primario,5,-1.2,o,ff8ac2,1.2;Ovocita secondario,4.4,-4,o,ff8ac2,1.1;Primo globulo polare,6.4,-4,o,c9a0ff,.4;Cellula uovo,3.8,-6.7,o,ff8ac2,1.2;Secondo globulo polare,6,-6.7,o,c9a0ff,.4');
+for(const x of[-8.5,-7.5,-6.5,-5.5]){X(16,GM,`Spermatide,${x},-4.8,o,8ee6ff,.38;Spermatozoo,${x},-6.3,o,9fc8ff,.28`);W(16,GM,'Spermatozoo',[[x,-6.5,0],[x+.2,-7,0],[x-.2,-7.5,0],[x,-8,0]],.06,0x9fc8ff)}
+
+/* 18: comunicazione tra cellule */
+const SC='Cellule',ML='Molecole segnale';const cl=(n,x,y)=>B(17,SC,n,x,y,1.4,0x7fc4d6,0,.5),segn=(x,y,s)=>{for(let i=0;i<8;i++)B(17,ML,'Molecola segnale',x+rnd(-s,s),y+rnd(-.5,.5),.17,0xffd45c)};
+cl('Cellula segnalante da contatto',-9,4);cl('Cellula bersaglio',-6.2,4);B(17,ML,'Ligando di membrana e recettore',-7.6,4,.35,0xff6b6b,1);
+cl('Cellula autocrina',0,4);W(17,ML,'Via autocrina',[[1.2,4.8,0],[3,5,0],[3,3,0],[1.2,3.2,0]],.09,0xffd45c);
+cl('Cellula secernente paracrina',-9,0);segn(-6.8,0,.8);cl('Cellula bersaglio',-4.6,0);
+cl('Cellula endocrina',-9,-4.5);W(17,SC,'Vaso sanguigno',[[-6,-4.5,-1],[0,-4.5,-1],[5,-4.5,-1]],1,0x8a2f3b);segn(0,-4.5,4);cl('Cellula bersaglio',8,-4.5);
+B(17,SC,'Neurone presinaptico',3,.5,1,0xe8d15a);W(17,SC,'Assone',[[3.8,.5,0],[5,.7,0],[6,.5,0]],.25,0xe8d15a);B(17,SC,'Terminazione sinaptica',6.3,.5,.8,0xe8d15a,0,.6);segn(7.5,.5,.25);X(17,SC,'Membrana postsinaptica,8.5,.5,c,7fc4d6,1');
+
+const line=(v,g,n,x0,x1,y,c,r=.16)=>W(v,g,n,[[x0,y,0],[(x0+x1)/2,y,0],[x1,y,0]],r,c);
+const vir=(v,g,n,x,y,r=.6,env)=>{const o=obj(v,g,n,x,y);add(o,new T.IcosahedronGeometry(r),mat(0x6a9bff,.7));if(env)add(o,S(r*1.45),mat(0xe59a7a,.35));add(o,Tor(r*.4,.07),mat(0xffe066));return o};
+const bact=(v,g,n,x,y)=>{const o=obj(v,g,n,x,y);o.userData.shell=1;add(o,new T.CapsuleGeometry(1,2,10,24),mat(0x9be08f,.3)).rotation.z=1.57;return o};
+/* 19: virus */
+['a DNA a doppio filamento','a DNA a singolo filamento','a RNA a doppio filamento','a RNA a singolo filamento positivo','a RNA a singolo filamento negativo','a RNA con trascrittasi inversa (retrovirus)','a DNA con trascrittasi inversa'].forEach((n,i)=>vir(18,'Classi','Virus '+n,-10.5+i*3.5,7,.8,i>2&&i<6));
+const LT='Ciclo litico e lisogenico',AN='Ciclo animale e retrovirus';
+['Adsorbimento del fago','Iniezione del DNA','Assemblaggio dei fagi','Lisi batterica'].forEach((n,i)=>{const x=-9+i*5.5;bact(18,LT,n,x,3);vir(18,LT,'Batteriofago',x-(i?0:1),i?3:4.5,.35);if(i==2||i==3)for(const d of[-1,.2,1.2])vir(18,LT,'Nuovo fago',x+d,i==3?4.6:3,.3)});
+bact(18,LT,'Batterio lisogeno',0,0);line(18,LT,'Cromosoma batterico',-1.5,1.5,0,0x8ee6ff,.1);line(18,LT,'Profago',-.4,.4,0,0xff6b6b,.18);
+const hc=B(18,AN,'Cellula animale',0,-6,4,0xe59a7a,0,.2);hc.userData.shell=1;B(18,AN,'Nucleo',0,-6,1.5,0x8d6fc4,0,.5);
+vir(18,AN,'Entrata per fusione',-4,-4,.5,1);vir(18,AN,'Entrata per endocitosi',-3.2,-7.6,.5,1);vir(18,AN,'Uscita per gemmazione',4,-4.3,.5,1);vir(18,AN,'Uscita per lisi',3.6,-8,.5);
+B(18,AN,'Trascrittasi inversa',-2.2,-5.5,.3,0xff6b6b,1);W(18,AN,'RNA virale',[[-2.8,-5,1],[-2.4,-5.4,1],[-1.8,-5,1]],.07,0xffe066);line(18,AN,'Provirus integrato',-.5,.5,-6,0xff6b6b,.16);
+
+/* 20: genetica batterica */
+const TG='Trasferimento genico orizzontale',LO='Operone Lac';
+bact(19,TG,'Trasformazione: batterio ricevente',-8,5);line(19,TG,'DNA libero',-11,-9.8,5,0xff6b6b,.1);
+bact(19,TG,'Coniugazione: batterio donatore',-2.5,5);bact(19,TG,'Coniugazione: batterio ricevente',2.5,5);line(19,TG,'Pilo sessuale',-.6,.6,5,0xff8ac2,.12);add(obj(19,TG,'Plasmide coniugativo',-2.5,5),Tor(.45,.09),mat(0xffe066));
+bact(19,TG,'Trasduzione: batterio ricevente',8,5);vir(19,TG,'Fago trasducente',8,6.7,.45);
+for(const[y,on]of[[0,0],[-5,1]]){[['Gene lacI',-10,-7.6,0xc9a0ff],['Sito CAP',-7,-5.8,0x6fe0d0],['Promotore',-5.5,-3.8,0xffd45c],['Operatore',-3.6,-2,0xff6b6b],['Gene lacZ',-1.8,2.4,0x6a9bff],['Gene lacY',2.6,5.8,0x7ddc8a],['Gene lacA',6,9,0xf2a541]].forEach(([n,a,b,c])=>line(19,LO,n,a,b,y,c,.22));
+B(19,LO,'Repressore Lac',on?-5:-2.8,y+(on?2:.6),.65,0xe06c75,0,1);if(on){B(19,LO,'Allolattosio',-4.6,y+2.5,.28,0xffffff,1);B(19,LO,'CAP-cAMP',-6.4,y+.6,.5,0x55d6c2);B(19,LO,'RNA polimerasi',-4.4,y+.6,.85,0x9d8cf0,0,.8);line(19,LO,'mRNA policistronico',-1.8,9,y-1.2,0xff9d6b,.1)}}
+
+/* 21: genoma e gene */
+const GE='Gene',SQ='Sequenze del genoma';
+const row=(v,g,y,list,x=-10)=>list.forEach(([n,w,c])=>{line(v,g,n,x,x+w,y,c,.25);x+=w+.12});
+row(20,GE,7,[['Promotore',2,0xffd45c],['Operatore',1,0xff6b6b],['Cistrone',4,0x6a9bff],['Cistrone',4,0x7ddc8a],['Terminatore',1.5,0xffffff]]);
+row(20,GE,4.5,[['Enhancer',1.5,0x8ce99a],['Silencer',1.2,0xff6b6b],['Promotore',1.5,0xffd45c],['Esone',2,0x6a9bff],['Introne',2.5,0xb8b0a2],['Esone',2,0x6a9bff],['Introne',2.5,0xb8b0a2],['Esone',2,0x6a9bff],['Terminatore',1.2,0xffffff]]);
+row(20,SQ,1.5,[['Sequenza a copia singola',5,0x6a9bff]]);row(20,SQ,-.5,[1,2,3,4,5].map(()=>['Famiglia genica delle globine',3,0x7ddc8a]));row(20,SQ,-2.5,Array(9).fill(['Geni per RNA ribosomiali',1.8,0xc9a0ff]));
+row(20,SQ,-4.5,Array(8).fill(['Minisatellite',1.2,0xffa94d]));row(20,SQ,-6,Array(20).fill(['Microsatellite',.4,0xffd45c]));
+row(20,SQ,-7.8,[['LINE',6,0xe06c75],['SINE',1.8,0xff8ac2],['Retrovirus endogeno',5,0x55d6c2],['Trasposone a DNA',4,0xf2a541]]);
+
+/* 22: mutazioni e cromosomi */
+const MG='Mutazioni geniche',AC='Alterazioni dei cromosomi',RD='Danno al DNA';
+[['Sequenza selvatica','ACGTAC'],['Sostituzione','ACTTAC'],['Inserzione','ACGGTAC'],['Delezione','ACTAC'],['Espansione di triplette','CAGCAGCAGCAG']].forEach(([n,q],i)=>{const o=obj(21,MG,n,-10,8-i*1.2);[...q].forEach((b,k)=>add(o,S(.35),mat({A:0x8ce99a,C:0x6a9bff,G:0xffd45c,T:0xff6b6b}[b]),k*.75,0))});
+const cR='#e06c75',cU='#6a9bff',cY='#ffd45c',cG='#7ddc8a';
+const seg=(n,x,y,c)=>{const o=obj(21,AC,n,x,y);c.forEach((k,i)=>cap(add(o,S(.01),mat(0),0,-i*.75),.35,.32,mat(k)))};
+[['Cromosoma normale',[cR,cY,cU,cG]],['Delezione cromosomica',[cR,cU,cG]],['Inserzione cromosomica',[cR,cY,'#ffffff',cU,cG]],['Inversione',[cR,cU,cY,cG]],['Traslocazione',[cR,cY,'#c9a0ff','#c9a0ff']]].forEach(([n,c],i)=>seg(n,-1+i*2.6,8,c));
+for(const x of[-8,-7,-6])seg('Trisomia 21',x,0,[cU,cU]);for(const x of[-2,-1])seg('Disomia (diploidia)',x,0,[cG,cG]);seg('Monosomia',2,0,[cY,cY]);for(const x of[5,6,7])seg('Poliploidia (triploidia)',x,0,[cR,cR,cR]);
+for(const[n,y,d]of[['Rottura a singolo filamento',-4,0],['Rottura a doppio filamento',-6.5,1]]){line(21,RD,n,-7,-.4,y,0x4aa8ff);line(21,RD,n,.4,7,y,0x4aa8ff);if(d){line(21,RD,n,-7,-.4,y-.7,0x4aa8ff);line(21,RD,n,.4,7,y-.7,0x4aa8ff)}else line(21,RD,n,-7,7,y-.7,0x4aa8ff)}
+
 /* Irregolarità organica: spostamento continuo dei vertici */
-const done=new Set();views[0].traverse(e=>{const g=e.geometry;if(!g||done.has(g))return;done.add(g);g.computeBoundingSphere();const r=g.boundingSphere.radius;if(r<.3)return;
+const done=new Set();[0,2,3].forEach(v=>views[v].traverse(e=>{const g=e.geometry;if(!g||done.has(g))return;done.add(g);g.computeBoundingSphere();const r=g.boundingSphere.radius;if(r<.3)return;
 const a=Math.min(.13,r*.06),k=r>4?1.3:3.2,p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
-p.setXYZ(i,x+a*Math.sin(k*y+2*z),y+a*Math.sin(k*z+2*x),z+a*Math.sin(k*x+2*y))}g.computeVertexNormals()});
+p.setXYZ(i,x+a*Math.sin(k*y+2*z),y+a*Math.sin(k*z+2*x),z+a*Math.sin(k*x+2*y))}g.computeVertexNormals()}));
 
 /* Interazione */
 let sel,hov,ray=new T.Raycaster(),ms=new T.Vector2(),down;
@@ -122,11 +369,11 @@ for(const h of ray.intersectObject(views[cur],true)){if(h.object.material.clippi
 R.domElement.onpointerdown=e=>down=[e.clientX,e.clientY];
 R.domElement.onpointerup=e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<6){paint(hov,0);hov=null;select(pick(e))}};
 R.domElement.onpointermove=e=>{if(e.buttons||e.pointerType=='touch')return;const o=pick(e);if(o===hov)return;if(hov&&hov!==sel)paint(hov,0);hov=o;if(o&&o!==sel)paint(o,.25)};
-function reset(){select(null);const d=Math.max(1,.85/cam.aspect)*(cur?26:34);ctl.target.set(0,0,0);cam.position.set(d*.12,d*.18,d);$('cut').value=cur?11:1.2;plane.constant=+$('cut').value;$('q').value=''}
-function show(i){select(null);cur=i;views.forEach((v,j)=>v.visible=i==j);$('view').value=i;$('cut').parentElement.hidden=i==1;
+function reset(){select(null);const d=Math.max(1,.85/cam.aspect)*[34,26,30,27,30,34,34,34,32,34,36,36,34,34,36,36,36,34,36,36,34,34][cur];ctl.target.set(0,0,0);cam.position.set(d*.12,d*.18,d);$('cut').value=([1.2,11,1,.3,11,.6][cur]??11);plane.constant=+$('cut').value;$('q').value=''}
+function show(i){select(null);cur=i;views.forEach((v,j)=>v.visible=i==j);$('view').value=i;$('cut').parentElement.hidden=i==1||i==4||i>5;
 const ch=views[i].children;$('names').replaceChildren(...[...new Set(ch.map(o=>o.userData.name))].sort().map(n=>new Option(n)));
 $('groups').replaceChildren(...[...new Set(ch.map(o=>o.userData.g))].map(g=>{const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.checked=true;ch.forEach(o=>{if(o.userData.g==g)o.visible=true});c.onchange=()=>{select(null);ch.forEach(o=>{if(o.userData.g==g)o.visible=c.checked})};l.append(c,' '+g);return l}));reset()}
-$('view').onchange=e=>show(+e.target.value);$('zoom').onclick=()=>show(1);$('reset').onclick=()=>show(cur);
+$('view').onchange=e=>show(+e.target.value);$('zoom').onclick=()=>show(sel.userData.zoom);$('reset').onclick=()=>show(cur);
 $('cut').oninput=e=>plane.constant=+e.target.value;
 $('q').onchange=e=>{const t=e.target.value.toLowerCase().trim(),ch=views[cur].children,o=t&&(ch.find(o=>o.userData.name.toLowerCase()==t)||ch.find(o=>o.userData.name.toLowerCase().includes(t)));if(!o)return;o.visible=true;select(o);
 const b=new T.Box3().setFromObject(o),c=b.getCenter(V()),d=Math.max(8,b.getSize(V()).length()*1.6);ctl.target.copy(c);cam.position.copy(c).add(V(0,d*.15,d))};
